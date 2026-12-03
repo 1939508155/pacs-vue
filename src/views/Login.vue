@@ -58,7 +58,6 @@
             <div class="input-wrap"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg><input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="请输入您的密码" required /><button class="show-password" type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'" @click="showPassword = !showPassword"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z"/><circle cx="12" cy="12" r="2.5"/><path v-if="showPassword" d="M4 4l16 16"/></svg></button></div>
             <div class="form-options"><label class="remember"><input v-model="remember" type="checkbox" /> <span>记住账号</span></label><span class="help-text">忘记密码？请联系管理员</span></div>
             <button class="submit-button" type="submit">登 录 <span>→</span></button>
-            <p v-if="message" class="form-message" role="status">{{ message }}</p>
           </form>
           <div class="secure-note"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.8 7.8 7 10 4.2-2.2 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg> 安全连接，保护您的数据与隐私</div>
         </div>
@@ -72,7 +71,7 @@
 export default {
   name: 'LoginView',
   data() {
-    return { username: '', password: '', remember: false, showPassword: false, message: '' }
+    return { username: '', password: '', remember: false, showPassword: false }
   },
   mounted() {
     this.username = localStorage.getItem('pacs-remembered-username') || ''
@@ -82,7 +81,7 @@ export default {
     submitLogin() {
       if (this.remember) localStorage.setItem('pacs-remembered-username', this.username)
       else localStorage.removeItem('pacs-remembered-username')
-      this.message = '登录服务尚未接入，请联系管理员。'
+      this.$router.push({ name: 'Registration' })
     }
   }
 }
