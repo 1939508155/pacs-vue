@@ -16,6 +16,11 @@ const routes = [
     component: () => import('@/views/PatientRegistration.vue')
   },
   {
+    path: '/report-writing',
+    name: 'ReportWriting',
+    component: () => import('@/views/ReportWriting.vue')
+  },
+  {
     path: '/home',
     name: 'Home',
     component: Home
