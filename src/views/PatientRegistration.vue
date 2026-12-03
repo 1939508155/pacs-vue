@@ -79,6 +79,49 @@
         <div class="records-heading"><div><h2>本次登记记录</h2><p>当前会话中创建的患者检查申请</p></div><span class="record-count">{{ registrations.length }} 条记录</span></div>
         <div class="table-scroll"><table><thead><tr><th>登记编号</th><th>患者</th><th>就诊类型</th><th>检查项目</th><th>申请科室</th><th>优先级</th><th>登记时间</th></tr></thead><tbody><tr v-for="item in registrations" :key="item.id"><td class="record-id">{{ item.id }}</td><td><strong>{{ item.name }}</strong><small class="cell-sub">{{ item.gender }} · {{ item.phone }}</small></td><td>{{ item.visitType }}</td><td><span class="modality-pill">{{ item.modality }}</span> {{ item.bodyPart }}</td><td>{{ item.department }}</td><td><span class="priority-pill" :class="{ urgent: item.priority === '急诊' }">{{ item.priority }}</span></td><td>{{ item.createdAt }}</td></tr></tbody></table></div>
       </section>
+      <section class="orders-card">
+        <div class="orders-heading"><div><h2>申请单列表</h2><p>查看影像检查申请并完成患者登记</p></div><span class="order-count">共 {{ filteredOrders.length }} / {{ orders.length }} 张申请单</span></div>
+        <form class="order-filters" @submit.prevent="applyOrderFilters">
+          <div class="filter-field"><label for="filter-order-no">申请单号</label><input id="filter-order-no" v-model.trim="orderFilterDraft.orderNo" placeholder="输入申请单号" /></div>
+          <div class="filter-field"><label for="filter-name">患者姓名</label><input id="filter-name" v-model.trim="orderFilterDraft.patientName" placeholder="输入患者姓名" /></div>
+          <div class="filter-field"><label for="filter-department">申请科室</label><select id="filter-department" v-model="orderFilterDraft.department"><option value="">全部科室</option><option v-for="department in departmentOptions" :key="department">{{ department }}</option></select></div>
+          <div class="filter-field"><label for="filter-modality">检查设备</label><select id="filter-modality" v-model="orderFilterDraft.modality"><option value="">全部设备</option><option v-for="modality in modalityOptions" :key="modality">{{ modality }}</option></select></div>
+          <div class="filter-field"><label for="filter-status">登记状态</label><select id="filter-status" v-model="orderFilterDraft.status"><option value="">全部状态</option><option>待登记</option><option>已登记</option></select></div>
+          <div class="filter-field"><label for="filter-date">申请日期</label><input id="filter-date" v-model="orderFilterDraft.orderDate" type="date" /></div>
+          <div class="filter-actions"><button class="query-button" type="submit">查询</button><button class="reset-button" type="button" @click="resetOrderFilters">重置</button></div>
+        </form>
+        <div class="table-scroll order-table-scroll"><table class="order-table"><thead><tr><th>申请单号</th><th>患者信息</th><th>申请科室</th><th>检查项目</th><th>申请医生</th><th>申请日期</th><th>登记状态</th><th>操作</th></tr></thead><tbody><tr v-for="order in filteredOrders" :key="order.id"><td class="record-id">{{ order.id }}</td><td><strong>{{ order.patientName }}</strong><small class="cell-sub">{{ order.gender }} · {{ order.phone }}</small></td><td>{{ order.department }}</td><td><span class="modality-pill">{{ order.modality }}</span>{{ order.bodyPart }}</td><td>{{ order.doctor }}</td><td>{{ order.orderDate }}</td><td><span class="order-status" :class="{ registered: order.status === '已登记' }"><i></i>{{ order.status }}</span></td><td><button class="view-order-button" type="button" @click="openOrder(order)">查看电子申请单</button></td></tr><tr v-if="!filteredOrders.length"><td class="no-orders" colspan="8"><span>⌕</span> 没有符合条件的申请单，请调整筛选条件。</td></tr></tbody></table></div>
+      </section>
+
+      <div v-if="showOrderDialog && selectedOrder" class="modal-backdrop" @click.self="closeOrderDialog">
+        <section class="dialog order-dialog" role="dialog" aria-modal="true" aria-labelledby="order-dialog-title">
+          <header class="dialog-header"><div><span class="dialog-eyebrow">ELECTRONIC REQUEST</span><h2 id="order-dialog-title">电子申请单</h2></div><button class="dialog-close" type="button" aria-label="关闭" @click="closeOrderDialog">×</button></header>
+          <div class="request-number"><span>申请单号</span><strong>{{ selectedOrder.id }}</strong><span class="order-status" :class="{ registered: selectedOrder.status === '已登记' }"><i></i>{{ selectedOrder.status }}</span></div>
+          <div class="request-section"><h3>患者信息</h3><div class="request-grid"><div><span>患者姓名</span><strong>{{ selectedOrder.patientName }}</strong></div><div><span>性别</span><strong>{{ selectedOrder.gender }}</strong></div><div><span>出生日期</span><strong>{{ selectedOrder.birthDate }}</strong></div><div><span>联系电话</span><strong>{{ selectedOrder.phone }}</strong></div></div></div>
+          <div class="request-section"><h3>检查申请</h3><div class="request-grid"><div><span>就诊类型</span><strong>{{ selectedOrder.visitType }}</strong></div><div><span>申请科室</span><strong>{{ selectedOrder.department }}</strong></div><div><span>申请医生</span><strong>{{ selectedOrder.doctor }}</strong></div><div><span>申请日期</span><strong>{{ selectedOrder.orderDate }}</strong></div><div><span>检查设备</span><strong>{{ selectedOrder.modality }}</strong></div><div><span>检查部位</span><strong>{{ selectedOrder.bodyPart }}</strong></div><div><span>检查优先级</span><strong>{{ selectedOrder.priority }}</strong></div><div><span>临床诊断 / 检查目的</span><strong>{{ selectedOrder.clinicalInfo }}</strong></div></div></div>
+          <footer class="dialog-footer"><button class="reset-button" type="button" @click="closeOrderDialog">关闭</button><button v-if="selectedOrder.status !== '已登记'" class="query-button" type="button" @click="openRegistrationDialog">登记</button><button v-else class="registered-button" type="button" disabled>已完成登记</button></footer>
+        </section>
+      </div>
+
+      <div v-if="showRegistrationDialog && selectedOrder" class="modal-backdrop registration-backdrop" @click.self="closeRegistrationDialog">
+        <form class="dialog registration-dialog" @submit.prevent="submitOrderRegistration">
+          <header class="dialog-header"><div><span class="dialog-eyebrow">PATIENT CHECK-IN</span><h2>患者登记</h2></div><button class="dialog-close" type="button" aria-label="关闭" @click="closeRegistrationDialog">×</button></header>
+          <div class="registration-order-ref"><span>关联申请单</span><strong>{{ selectedOrder.id }}</strong><span>{{ selectedOrder.modality }} · {{ selectedOrder.bodyPart }}</span></div>
+          <div class="registration-dialog-grid">
+            <div class="dialog-field"><label for="dialog-patient-name">患者姓名 <b>*</b></label><input id="dialog-patient-name" v-model.trim="registrationDraft.name" required maxlength="40" /></div>
+            <div class="dialog-field"><label for="dialog-patient-gender">性别 <b>*</b></label><select id="dialog-patient-gender" v-model="registrationDraft.gender" required><option>女</option><option>男</option><option>未说明</option></select></div>
+            <div class="dialog-field"><label for="dialog-birth-date">出生日期 <b>*</b></label><input id="dialog-birth-date" v-model="registrationDraft.birthDate" type="date" required /></div>
+            <div class="dialog-field"><label for="dialog-phone">联系电话 <b>*</b></label><input id="dialog-phone" v-model.trim="registrationDraft.phone" type="tel" required maxlength="20" /></div>
+            <div class="dialog-field"><label for="dialog-visit-type">就诊类型 <b>*</b></label><select id="dialog-visit-type" v-model="registrationDraft.visitType" required><option>门诊</option><option>住院</option><option>急诊</option><option>体检</option></select></div>
+            <div class="dialog-field"><label for="dialog-department">申请科室</label><input id="dialog-department" v-model="registrationDraft.department" readonly /></div>
+            <div class="dialog-field"><label for="dialog-exam-date">检查日期 <b>*</b></label><input id="dialog-exam-date" v-model="registrationDraft.examDate" type="date" required /></div>
+            <div class="dialog-field"><label for="dialog-priority">检查优先级</label><select id="dialog-priority" v-model="registrationDraft.priority"><option>普通</option><option>优先</option><option>急诊</option></select></div>
+          </div>
+          <div class="registration-confirm-note"><span>✓</span> 确认患者信息无误后，保存并完成本次登记。</div>
+          <footer class="dialog-footer"><button class="reset-button" type="button" @click="closeRegistrationDialog">取消</button><button class="query-button" type="submit">确认登记</button></footer>
+        </form>
+      </div>
+
       <footer class="workspace-footer">PACS 云影像工作平台 <span>·</span> 患者登记 <span>·</span> 模拟演示环境</footer>
     </main>
   </div>
@@ -98,6 +141,21 @@ export default {
       form: createEmptyForm(),
       registrations: [],
       successMessage: '',
+      orders: [
+        { id: 'REQ-20250618-0031', patientName: '林晓宁', gender: '女', birthDate: '1988-04-16', phone: '138****2056', visitType: '门诊', department: '神经内科', doctor: '周医生', orderDate: '2025-06-18', modality: 'MR', bodyPart: '头颅', clinicalInfo: '反复头晕一周，建议头颅 MRI 检查。', priority: '普通', status: '待登记' },
+        { id: 'REQ-20250618-0030', patientName: '陈建国', gender: '男', birthDate: '1965-11-02', phone: '139****7812', visitType: '住院', department: '骨科', doctor: '王医生', orderDate: '2025-06-18', modality: 'DR', bodyPart: '胸椎', clinicalInfo: '胸背部疼痛，术前影像评估。', priority: '优先', status: '待登记' },
+        { id: 'REQ-20250618-0029', patientName: '许安然', gender: '女', birthDate: '2001-08-27', phone: '186****4190', visitType: '急诊', department: '急诊科', doctor: '李医生', orderDate: '2025-06-18', modality: 'CT', bodyPart: '胸部', clinicalInfo: '急诊胸痛，排查肺部及纵隔情况。', priority: '急诊', status: '待登记' },
+        { id: 'REQ-20250617-0028', patientName: '赵明远', gender: '男', birthDate: '1979-02-11', phone: '137****6034', visitType: '门诊', department: '心内科', doctor: '刘医生', orderDate: '2025-06-17', modality: 'CT', bodyPart: '冠状动脉', clinicalInfo: '冠心病随访，冠脉 CTA 检查。', priority: '优先', status: '已登记' },
+        { id: 'REQ-20250617-0027', patientName: '沈美华', gender: '女', birthDate: '1958-06-05', phone: '158****9921', visitType: '门诊', department: '放射科', doctor: '陈医生', orderDate: '2025-06-17', modality: 'DR', bodyPart: '腰椎', clinicalInfo: '腰部不适，腰椎正侧位检查。', priority: '普通', status: '待登记' },
+        { id: 'REQ-20250616-0026', patientName: '高子涵', gender: '男', birthDate: '2014-09-13', phone: '135****1480', visitType: '门诊', department: '骨科', doctor: '吴医生', orderDate: '2025-06-16', modality: 'CT', bodyPart: '左踝关节', clinicalInfo: '运动后左踝肿痛，评估骨折可能。', priority: '普通', status: '待登记' },
+        { id: 'REQ-20250616-0025', patientName: '唐慧敏', gender: '女', birthDate: '1972-12-20', phone: '136****5577', visitType: '体检', department: '体检中心', doctor: '赵医生', orderDate: '2025-06-16', modality: '超声', bodyPart: '甲状腺', clinicalInfo: '年度健康体检。', priority: '普通', status: '待登记' }
+      ],
+      orderFilterDraft: { orderNo: '', patientName: '', department: '', modality: '', status: '', orderDate: '' },
+      orderFilters: { orderNo: '', patientName: '', department: '', modality: '', status: '', orderDate: '' },
+      selectedOrder: null,
+      showOrderDialog: false,
+      showRegistrationDialog: false,
+      registrationDraft: {},
       priorities: [
         { value: '普通', label: '普通' },
         { value: '优先', label: '优先' },
@@ -106,6 +164,23 @@ export default {
     }
   },
   computed: {
+    departmentOptions() {
+      return [...new Set(this.orders.map(order => order.department))]
+    },
+    modalityOptions() {
+      return [...new Set(this.orders.map(order => order.modality))]
+    },
+    filteredOrders() {
+      const filters = this.orderFilters
+      return this.orders.filter(order =>
+        (!filters.orderNo || order.id.toLowerCase().includes(filters.orderNo.toLowerCase())) &&
+        (!filters.patientName || order.patientName.includes(filters.patientName)) &&
+        (!filters.department || order.department === filters.department) &&
+        (!filters.modality || order.modality === filters.modality) &&
+        (!filters.status || order.status === filters.status) &&
+        (!filters.orderDate || order.orderDate === filters.orderDate)
+      )
+    },
     currentUser() {
       return localStorage.getItem('pacs-remembered-username') || '演示用户'
     },
@@ -117,6 +192,57 @@ export default {
     }
   },
   methods: {
+    applyOrderFilters() {
+      this.orderFilters = { ...this.orderFilterDraft }
+    },
+    resetOrderFilters() {
+      this.orderFilterDraft = { orderNo: '', patientName: '', department: '', modality: '', status: '', orderDate: '' }
+      this.orderFilters = { ...this.orderFilterDraft }
+    },
+    openOrder(order) {
+      this.selectedOrder = order
+      this.showOrderDialog = true
+    },
+    closeOrderDialog() {
+      this.showOrderDialog = false
+      this.selectedOrder = null
+    },
+    openRegistrationDialog() {
+      const order = this.selectedOrder
+      this.registrationDraft = {
+        name: order.patientName,
+        gender: order.gender,
+        birthDate: order.birthDate,
+        phone: order.phone,
+        visitType: order.visitType,
+        department: order.department,
+        examDate: order.orderDate,
+        modality: order.modality,
+        bodyPart: order.bodyPart,
+        priority: order.priority,
+        clinicalInfo: order.clinicalInfo
+      }
+      this.showOrderDialog = false
+      this.showRegistrationDialog = true
+    },
+    closeRegistrationDialog() {
+      this.showRegistrationDialog = false
+      this.registrationDraft = {}
+      this.selectedOrder = null
+    },
+    submitOrderRegistration() {
+      const order = this.selectedOrder
+      const now = new Date()
+      const registrationId = `PACS${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(this.registrations.length + 1).padStart(3, '0')}`
+      const createdAt = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' }).format(now)
+      this.registrations.unshift({ ...this.registrationDraft, id: registrationId, createdAt })
+      this.orders = this.orders.map(item => item.id === order.id ? { ...item, status: '已登记' } : item)
+      this.successMessage = `${this.registrationDraft.name} 的 ${this.registrationDraft.modality} 检查申请已登记，登记编号 ${registrationId}。`
+      this.showRegistrationDialog = false
+      this.registrationDraft = {}
+      this.selectedOrder = null
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
     submitRegistration() {
       const now = new Date()
       const id = `PACS${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(this.registrations.length + 1).padStart(3, '0')}`
@@ -148,4 +274,9 @@ export default {
 @media (max-width: 900px) { .content-grid { grid-template-columns: minmax(0,1fr) 250px; gap: 13px; }.workspace { padding-right: 18px; padding-left: 18px; }.form-card { padding: 19px; }.app-header { padding: 0 22px; } }
 @media (max-width: 700px) { .app-header { height: 60px; padding: 0 15px; }.brand-divider,.workspace-name { display: none; }.header-actions { gap: 10px; }.user-chip { gap: 6px; }.logout-button { padding: 7px 9px; }.workspace { padding: 22px 14px 15px; }.page-heading { display: block; }.page-heading h1 { font-size: 22px; }.page-heading h1 span { display: block; margin: 5px 0 0; }.heading-meta { margin-top: 14px; }.content-grid { grid-template-columns: 1fr; }.sidebar { grid-template-columns: 1fr 1fr; }.recent-card { grid-column: 1/-1; }.form-card { padding: 17px 14px; }.fields-grid { gap: 14px 10px; }.field input,.field select { height: 38px; }.card-heading { gap: 9px; }.required-note { font-size: 9px; }.form-actions { gap: 12px; align-items: flex-start; }.form-actions > span { max-width: 54%; line-height: 1.5; }.submit-button { min-width: 120px; }.records-card { margin-top: 14px; } }
 @media (max-width: 430px) { .sidebar { grid-template-columns: 1fr; }.recent-card { grid-column: auto; }.fields-grid { grid-template-columns: 1fr; }.field-wide { grid-column: auto; }.priority-options { gap: 6px; }.priority-option { min-width: 0; flex: 1; padding: 8px 7px; }.user-chip > span:last-child { display: none; }.page-heading h1 span { font-size: 10px; } }
+.orders-card { margin-top: 18px; overflow: hidden; border: 1px solid #e9eef5; border-radius: 8px; background: #fff; box-shadow: 0 3px 12px rgba(32,58,91,.025); }.orders-heading { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 15px; }.orders-heading h2 { margin: 0; color: #334861; font-size: 14px; }.orders-heading p { margin: 5px 0 0; color: #9ca9b8; font-size: 10px; }.order-count { color: #9aa8b9; font-size: 10px; }.order-filters { display: grid; grid-template-columns: 1.05fr 1fr 1fr .9fr .85fr 1fr auto; align-items: end; gap: 10px; padding: 14px 18px 16px; border-top: 1px solid #f0f3f7; border-bottom: 1px solid #edf1f6; background: #fbfcfe; }.filter-field { min-width: 0; }.filter-field label { display: block; margin-bottom: 6px; color: #7d8ba0; font-size: 9px; }.filter-field input,.filter-field select { display: block; width: 100%; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid #e4eaf1; border-radius: 4px; outline: 0; color: #53667e; background: #fff; font: inherit; font-size: 10px; }.filter-field input:focus,.filter-field select:focus { border-color: #8bb1ec; box-shadow: 0 0 0 2px #f0f5ff; }.filter-field input::placeholder { color: #b6c0cc; }.filter-actions { display: flex; gap: 6px; }.query-button,.reset-button,.registered-button { display: inline-flex; align-items: center; justify-content: center; min-width: 60px; height: 34px; padding: 0 12px; border: 1px solid #3979e6; border-radius: 4px; color: #fff; background: #3979e6; font: inherit; font-size: 10px; cursor: pointer; }.query-button:hover { background: #2869d8; }.reset-button { min-width: 50px; border-color: #e2e8f0; color: #77869b; background: #fff; }.reset-button:hover { border-color: #b9c9de; color: #4f6e99; }.order-table-scroll { max-height: 390px; }.order-table { min-width: 950px; }.order-table th,.order-table td { padding: 11px 14px; }.order-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 10px; color: #c18a4f; background: #fff7e9; font-size: 9px; }.order-status i { width: 5px; height: 5px; border-radius: 50%; background: #dfa74f; }.order-status.registered { color: #55a48e; background: #edf8f4; }.order-status.registered i { background: #63b99f; }.view-order-button { padding: 6px 9px; border: 1px solid #d9e7fb; border-radius: 4px; color: #4e83ce; background: #f7faff; font: inherit; font-size: 9px; white-space: nowrap; cursor: pointer; }.view-order-button:hover { color: #fff; border-color: #3979e6; background: #3979e6; }.no-orders { height: 110px; color: #a6b1bf; text-align: center; }.no-orders span { margin-right: 5px; font-size: 15px; }
+.modal-backdrop { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 24px; background: rgba(20,37,61,.48); backdrop-filter: blur(3px); }.dialog { width: min(100%, 620px); max-height: calc(100vh - 48px); overflow-y: auto; border: 1px solid rgba(255,255,255,.75); border-radius: 10px; background: #fff; box-shadow: 0 24px 75px rgba(18,39,70,.25); }.dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 21px 24px 17px; border-bottom: 1px solid #edf1f6; }.dialog-eyebrow { color: #8da9d0; font-size: 8px; font-weight: 700; letter-spacing: 1.6px; }.dialog-header h2 { margin: 5px 0 0; color: #2c405c; font-size: 18px; }.dialog-close { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 5px; color: #9ba8b7; background: #f5f7fa; font-size: 21px; cursor: pointer; }.dialog-close:hover { color: #5c718e; background: #edf2f8; }.request-number { display: flex; align-items: center; gap: 9px; margin: 18px 24px 0; padding: 11px 13px; border: 1px solid #e6eef9; border-radius: 5px; background: #f8fbff; }.request-number > span:first-child { color: #8b9bb0; font-size: 10px; }.request-number strong { flex: 1; color: #527ebd; font-family: monospace; font-size: 11px; }.request-section { margin: 20px 24px 0; }.request-section h3 { margin: 0 0 11px; color: #526984; font-size: 11px; }.request-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-top: 1px solid #edf1f5; border-left: 1px solid #edf1f5; }.request-grid > div { display: flex; gap: 10px; align-items: flex-start; min-height: 38px; padding: 10px; border-right: 1px solid #edf1f5; border-bottom: 1px solid #edf1f5; }.request-grid > div span { flex: 0 0 88px; color: #96a4b5; font-size: 9px; }.request-grid > div strong { color: #54667d; font-size: 10px; font-weight: 500; line-height: 1.5; }.dialog-footer { display: flex; justify-content: flex-end; gap: 9px; padding: 17px 24px 20px; }.dialog-footer .query-button,.dialog-footer .reset-button,.dialog-footer .registered-button { height: 37px; min-width: 83px; font-size: 11px; }.registered-button { border-color: #dcefe8; color: #61a68f; background: #eff8f4; cursor: default; }.registration-dialog { width: min(100%, 540px); }.registration-order-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 17px 23px 0; padding: 10px 12px; border-radius: 5px; color: #8192a8; background: #f5f8fc; font-size: 9px; }.registration-order-ref strong { color: #5681c4; font-family: monospace; font-size: 10px; }.registration-order-ref > span:last-child { margin-left: auto; }.registration-dialog-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 12px; padding: 19px 24px 0; }.dialog-field label { display: block; margin-bottom: 6px; color: #697b91; font-size: 10px; }.dialog-field label b { color: #e8907e; font-weight: 500; }.dialog-field input,.dialog-field select { display: block; width: 100%; height: 36px; padding: 0 9px; border: 1px solid #e3e9f0; border-radius: 4px; outline: 0; color: #465c76; background: #fff; font: inherit; font-size: 10px; }.dialog-field input:focus,.dialog-field select:focus { border-color: #8bb1ec; box-shadow: 0 0 0 2px #f0f5ff; }.dialog-field input[readonly] { color: #8391a3; background: #f8fafc; }.registration-confirm-note { display: flex; align-items: center; gap: 7px; margin: 18px 24px 0; padding: 10px; border-radius: 4px; color: #7d988f; background: #f2faf6; font-size: 9px; }.registration-confirm-note span { color: #5cb394; font-size: 13px; }
+@media (max-width: 900px) { .order-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }.filter-actions { grid-column: 1/-1; justify-content: flex-end; } }
+@media (max-width: 700px) { .orders-heading { padding: 15px; }.order-filters { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 13px; }.order-table { min-width: 920px; }.modal-backdrop { align-items: flex-start; padding: 14px; }.dialog { max-height: calc(100vh - 28px); }.dialog-header { padding: 17px 17px 14px; }.request-number { margin-right: 17px; margin-left: 17px; }.request-section { margin-right: 17px; margin-left: 17px; }.dialog-footer { padding: 14px 17px 17px; }.registration-dialog-grid { padding-right: 17px; padding-left: 17px; }.registration-order-ref { margin-right: 17px; margin-left: 17px; }.registration-confirm-note { margin-right: 17px; margin-left: 17px; } }
+@media (max-width: 430px) { .request-grid { grid-template-columns: 1fr; }.request-grid > div { min-height: 34px; }.registration-dialog-grid { gap: 12px 8px; }.registration-order-ref > span:last-child { width: 100%; margin-left: 0; }.filter-actions { grid-column: auto; } }
 </style>
