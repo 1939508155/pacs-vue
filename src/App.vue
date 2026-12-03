@@ -1,11 +1,11 @@
 <template>
   <div id="app">
-    <nav class="nav">
+    <nav v-if="$route.name !== 'Login'" class="nav">
       <span class="brand">pacs-vue</span>
-      <router-link to="/">首页</router-link>
+      <router-link to="/home">首页</router-link>
       <router-link to="/about">关于</router-link>
     </nav>
-    <main class="main">
+    <main :class="{ main: $route.name !== 'Login' }">
       <router-view />
     </main>
   </div>
