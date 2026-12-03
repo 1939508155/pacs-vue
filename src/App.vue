@@ -1,11 +1,11 @@
 <template>
   <div id="app">
-    <nav class="nav">
+    <nav v-if="!['Login', 'Registration'].includes($route.name)" class="nav">
       <span class="brand">pacs-vue</span>
-      <router-link to="/">首页</router-link>
+      <router-link to="/home">首页</router-link>
       <router-link to="/about">关于</router-link>
     </nav>
-    <main class="main">
+    <main :class="{ main: !['Login', 'Registration'].includes($route.name) }">
       <router-view />
     </main>
   </div>
